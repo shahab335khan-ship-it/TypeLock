@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TypeLock Collector v4.1</title>
+<style>
+  :root{--bg:#0f1115;--card:#181b22;--tx:#e8eaf0;--mu:#8b93a7;--ok:#3ddc97;--bad:#ff5d73;--ac:#6ea8ff;--warn:#ffc857}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,Segoe UI,Roboto,sans-serif;padding:24px 16px}
+  .wrap{max-width:760px;margin:auto}
+  h1{margin:0 0 4px;font-size:24px}
+  .sub{color:var(--mu);margin-bottom:18px;font-size:14px}
+  .card{background:var(--card);border-radius:14px;padding:20px;margin-bottom:16px}
+  label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
+  select,input[type=text]{width:100%;padding:10px;border-radius:8px;border:1px solid #2b3040;background:#0f1115;color:var(--tx);font-size:15px}
+  button{padding:11px 18px;border:0;border-radius:8px;background:var(--ac);color:#06101f;font-weight:700;font-size:15px;cursor:pointer;margin-top:14px;margin-right:8px}
+  button.sec{background:#2b3040;color:var(--tx)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .target{font-size:26px;letter-spacing:.5px;padding:14px;border-radius:10px;background:#0f1115;border:1px dashed #2b3040;user-select:none;margin:8px 0 12px;font-family:ui-monospace,Consolas,monospace}
+  .instr{font-size:20px;font-weight:700;color:var(--warn);margin:6px 0}
+  .warm{color:var(--ac)}
+  textarea{width:100%;padding:12px;border-radius:8px;border:2px solid #2b3040;background:#0f1115;color:var(--tx);font-size:22px;font-family:ui-monospace,Consolas,monospace;resize:none}
+  textarea:focus{outline:none;border-color:var(--ac)}
+  .bar{height:10px;background:#0f1115;border-radius:6px;overflow:hidden;margin-top:8px}
+  .bar>div{height:100%;background:var(--ok);width:0;transition:width .2s}
+  .msg{min-height:22px;margin-top:8px;font-size:14px}
+  .ok{color:var(--ok)} .bad{color:var(--bad)} .mu{color:var(--mu);font-size:13px}
+  .hidden{display:none}
+  .rules{background:#10131a;border-left:3px solid var(--warn);padding:10px 14px;border-radius:6px;font-size:13px;color:var(--mu);margin-bottom:10px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+  td,th{padding:5px 6px;border-bottom:1px solid #232838;text-align:left}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TypeLock Data Collector v4.1</h1>
+  <div class="sub">Two sentences only. Collect all data on the same laptop and keyboard that will be used in the demo.</div>
+
+  <div class="card" id="setup">
+    <div class="rules">
+      <b>Rules:</b> (1) Everyone uses the same laptop and keyboard. (2) Type only letters, numbers, Shift and Space; no arrows, Home or Ctrl. (3) Backspace is allowed for small slips (at most 3 per trial); otherwise press Esc and start over. (4) The first few trials are WARM-UP and are not saved.
+    </div>
+    <label><input type="checkbox" id="consent"> I voluntarily consent to my typing timing being recorded for research</label>
+    <div class="row">
+      <div><label>Name (write it exactly the same every time)</label><input type="text" id="name" placeholder="e.g. Shahab Ahmed Khan"></div>
+      <div><label>Role</label>
+        <select id="role">
+          <option value="other">OTHER (general participants, 8 trials)</option>
+          <option value="member">MEMBER (group member, 50 trials per sitting)</option>
+          <option value="attack">ATTACK (imitation attempt, 10 trials)</option>
+        </select></div>
+    </div>
+    <div class="row">
+      <div id="sittingBox" class="hidden"><label>Sitting number (member: 1, 2, 3)</label><input type="text" id="sitting" value="1"></div>
+      <div id="targetBox" class="hidden"><label>Which member is being imitated? (name)</label><input type="text" id="target" placeholder="e.g. Shahab Ahmed Khan"></div>
+    </div>
+    <div class="row">
+      <div><label>Keyboard</label>
+        <select id="kb"><option value="external">External</option><option value="laptop">Laptop</option></select></div>
+      <div><label>Device label (required, same for everyone)</label><input type="text" id="dev" placeholder="e.g. DEMO-LAPTOP"></div>
+    </div>
+    <button id="start">Start</button>
+    <button class="sec" id="exportTop">Export CSV</button>
+    <button class="sec" id="clearBtn">Clear data on this device</button>
+    <div class="msg mu" id="stats"></div>
+    <table id="tbl"></table>
+  </div>
+
+  <div class="card hidden" id="run">
+    <div class="mu" id="ctx"></div>
+    <div class="instr" id="instr"></div>
+    <div class="target" id="target_txt"></div>
+    <textarea id="box" rows="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type the sentence here, then press Enter"></textarea>
+    <div class="bar"><div id="prog"></div></div>
+    <div class="msg" id="msg"></div>
+    <div class="mu">Enter = submit | Esc = restart | Paste disabled | Physical keyboard only</div>
+    <button class="sec" id="back">Back / Next person</button>
+    <button class="sec" id="exportBtn">Export CSV</button>
+  </div>
+</div>
+
+<script>
+const POOL = [
+  "My Karachi secret code is 2026!",
+  "Quick brown foxes jump over 13 lazy dogs.",
+  "Please open the vault, Karachi 786?",
+  "Hello World, DUET is my campus #24.",
+  "Tea at 5pm near the old library, ok!"
+];
+const ACTIVE = [2, 3];                 // only these 2 sentences: they had the best AUC in the pilot data (0.91 and 0.91)
+const KEY = "typelock_rows_v4", WKEY = "typelock_warm_v4", DKEY = "typelock_device_id_v4";
+const WARM = { member: 5, other: 2, attack: 0 };
+
+let DEVICE_ID = "";
+try { DEVICE_ID = localStorage.getItem(DKEY) || ""; if(!DEVICE_ID){ DEVICE_ID = "D" + Math.random().toString(36).slice(2,8).toUpperCase(); localStorage.setItem(DKEY, DEVICE_ID); } }
+catch(e){ DEVICE_ID = "D" + Math.random().toString(36).slice(2,8).toUpperCase(); }
+
+// ---- seeded shuffle (different per member+sitting, but identical on every run) ----
+function hash(s){ let h = 2166136261; for(const c of s){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(a, r){ a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function rep(n, mode, text){ return Array.from({length:n}, () => ({mode, text})); }
+
+const TXT = {
+  normal: "NORMAL: your usual speed",
+  fast: "FAST: faster than usual, without stopping (memorise the sentence)",
+  slow: "SLOW: slower than usual, deliberately",
+  "atk-copy": "IMITATE: try to copy the member's style (normal speed)",
+  "atk-veryfast": "IMITATE: type very fast",
+  "atk-veryslow": "IMITATE: very slowly, one key at a time",
+  "atk-onefinger": "IMITATE: one finger only",
+  "atk-onehand": "IMITATE: one hand only",
+  "atk-stopstart": "IMITATE: stop and start",
+  "atk-rhythm": "IMITATE: deliberately change your rhythm"
+};
+function planFor(c){
+  let p;
+  if(c.role === "other") p = rep(6,"normal",TXT.normal).concat(rep(2,"fast",TXT.fast));
+  else if(c.role === "attack"){
+    p = [].concat(rep(2,"atk-copy",TXT["atk-copy"]), rep(2,"atk-veryfast",TXT["atk-veryfast"]), rep(2,"atk-veryslow",TXT["atk-veryslow"]),
+      rep(1,"atk-onefinger",TXT["atk-onefinger"]), rep(1,"atk-onehand",TXT["atk-onehand"]), rep(1,"atk-stopstart",TXT["atk-stopstart"]), rep(1,"atk-rhythm",TXT["atk-rhythm"]));
+  } else {
+    // member: first 15 normal (baseline), then 35 shuffled (20 normal, 8 fast, 7 slow)
+    const rest = shuffle([].concat(rep(20,"normal",TXT.normal), rep(8,"fast",TXT.fast), rep(7,"slow",TXT.slow)), rng(hash(c.name + "|" + c.sitting)));
+    p = rep(15,"normal",TXT.normal).concat(rest);
+  }
+  return p.map((x, i) => Object.assign({sid: ACTIVE[i % ACTIVE.length]}, x));
+}
+
+let rows = [];
+try { rows = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e){ rows = []; }
+let warm = {};
+try { warm = JSON.parse(localStorage.getItem(WKEY) || "{}"); } catch(e){ warm = {}; }
+let cfg=null, plan=null, downs={}, events=[], t0=null;
+const $ = id => document.getElementById(id);
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(rows)); localStorage.setItem(WKEY, JSON.stringify(warm)); }catch(e){} }
+function ctxKey(c){ return [c.name, c.role, c.sitting].join("|"); }
+function same(r, c){ return r.name===c.name && r.role===c.role && String(r.sitting)===String(c.sitting); }
+function countTrials(c){ const s = new Set(); rows.forEach(r => { if(same(r,c)) s.add(r.trial); }); return s.size; }
+
+// person_no for OTHER: order of arrival on this device. Every 4th person is a hold-out (test only).
+function personNo(c){
+  const seen = [];
+  rows.forEach(r => { if(r.role === c.role && !seen.includes(r.name)) seen.push(r.name); });
+  const i = seen.indexOf(c.name); return i >= 0 ? i + 1 : seen.length + 1;
+}
+
+function updateStats(){
+  const trials = new Set(rows.map(r => [r.name,r.role,r.sitting,r.trial].join("|"))).size;
+  $("stats").textContent = "Device ID: " + DEVICE_ID + " | Saved on this device: " + trials + " trials. Export regularly.";
+  const t = {};
+  rows.forEach(r => { const k = r.role + "|" + r.name + "|" + (r.role==="member" ? r.sitting : "-"); (t[k] = t[k] || new Set()).add(r.trial); });
+  const need = {member:50, other:8, attack:10};
+  const html = ["<tr><th>Role</th><th>Name</th><th>Sitting</th><th>Trials</th></tr>"];
+  Object.keys(t).sort().forEach(k => { const [role, name, sit] = k.split("|"); const n = t[k].size;
+    html.push("<tr><td>" + role + "</td><td>" + name + "</td><td>" + sit + "</td><td class='" + (n >= need[role] ? "ok" : "bad") + "'>" + n + "/" + need[role] + (n >= need[role] ? " ✓" : " adhura") + "</td></tr>"); });
+  $("tbl").innerHTML = html.join("");
+}
+function reset(){ downs={}; events=[]; t0=null; $("box").value=""; }
+
+$("role").onchange = () => {
+  const r = $("role").value;
+  $("sittingBox").classList.toggle("hidden", r !== "member");
+  $("targetBox").classList.toggle("hidden", r !== "attack");
+};
+
+$("start").onclick = () => {
+  if(!$("consent").checked){ alert("Please tick the consent box first."); return; }
+  const name = $("name").value.trim().replace(/[,\n"]/g, " ").replace(/\s+/g, " ");
+  if(!name){ alert("Enter a name."); return; }
+  const dev = $("dev").value.trim();
+  if(!dev){ alert("Enter a device label (same for everyone, e.g. DEMO-LAPTOP)."); return; }
+  const role = $("role").value;
+  const target = $("target").value.trim();
+  if(role === "attack" && !target){ alert("Which member is being imitated? Enter a name."); return; }
+  cfg = { name, role, sitting: role==="member" ? ($("sitting").value.trim()||"1") : "1", kb: $("kb").value, dev, target: role==="attack" ? target : "" };
+  plan = planFor(cfg);
+  $("setup").classList.add("hidden"); $("run").classList.remove("hidden");
+  $("ctx").textContent = cfg.name + " | " + cfg.role + (cfg.role==="member" ? " | sitting "+cfg.sitting : "") + (cfg.target ? " | nakal of "+cfg.target : "");
+  reset(); refresh(); $("box").focus();
+};
+$("back").onclick = () => { $("run").classList.add("hidden"); $("setup").classList.remove("hidden"); $("name").value=""; updateStats(); };
+
+function warmLeft(){ return Math.max(0, WARM[cfg.role] - (warm[ctxKey(cfg)] || 0)); }
+function refresh(){
+  const n = countTrials(cfg);
+  $("prog").style.width = Math.min(100, n / plan.length * 100) + "%";
+  if(n >= plan.length){
+    $("instr").textContent = "Poora ho gaya. Shukriya!";
+    $("instr").className = "instr"; $("msg").className = "msg ok";
+    $("msg").textContent = "Now press 'Back / Next person', then Export CSV.";
+    $("box").disabled = true; $("target_txt").textContent = ""; return;
+  }
+  $("box").disabled = false;
+  const w = warmLeft(), wdone = WARM[cfg.role] - w;
+  if(w > 0){
+    $("target_txt").textContent = POOL[ACTIVE[wdone % ACTIVE.length]];
+    $("instr").className = "instr warm";
+    $("instr").textContent = "WARM-UP " + (wdone + 1) + "/" + WARM[cfg.role] + " (not saved) | " + TXT.normal;
+  } else {
+    $("target_txt").textContent = POOL[plan[n].sid];
+    $("instr").className = "instr";
+    $("instr").textContent = "Trial " + (n+1) + "/" + plan.length + " | " + plan[n].text;
+  }
+  $("box").focus();
+}
+
+const box = $("box");
+box.addEventListener("paste", e => e.preventDefault());
+box.addEventListener("drop", e => e.preventDefault());
+box.addEventListener("keydown", e => {
+  if(e.key === "Enter"){ e.preventDefault(); submit(); return; }
+  if(e.key === "Escape"){ e.preventDefault(); reset(); $("msg").className="msg mu"; $("msg").textContent="Restarted."; return; }
+  if(e.repeat) return;
+  const t = performance.now();
+  if(t0 === null) t0 = t;
+  const ev = { code: e.code, down: t, up: null };
+  events.push(ev); downs[e.code] = ev;
+});
+box.addEventListener("keyup", e => {
+  const ev = downs[e.code];
+  if(ev && ev.up === null) ev.up = performance.now();
+  delete downs[e.code];
+});
+
+function fail(m){ $("msg").className = "msg bad"; $("msg").textContent = m; reset(); }
+function median(a){ const v = a.slice().sort((x,y)=>x-y); return v.length ? v[Math.floor(v.length/2)] : null; }
+
+function submit(){
+  const n = countTrials(cfg);
+  if(n >= plan.length) return;
+  const w = warmLeft(), isWarm = w > 0;
+  const sid = isWarm ? ACTIVE[(WARM[cfg.role] - w) % ACTIVE.length] : plan[n].sid;
+  const mode = isWarm ? "normal" : plan[n].mode;
+  const BAD = ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End","Delete","Tab","Insert","PageUp","PageDown","CapsLock","ControlLeft","ControlRight","AltLeft","AltRight","MetaLeft","MetaRight"];
+  if(events.some(ev => BAD.includes(ev.code))) return fail("Arrow/Home/Ctrl-type keys were used; trial rejected. Use letters, numbers, Shift and Space only. Try again.");
+  if(box.value !== POOL[sid]) return fail("Sentence did not match. Try again.");
+  if(events.some(ev => ev.up === null)) return fail("A key release was not recorded. Try again.");
+  const bsn = events.filter(ev => ev.code === "Backspace").length, bs = bsn > 0 ? 1 : 0;
+  if(bsn > 3) return fail("More than 3 Backspaces (" + bsn + "). Too many mistakes; try again.");
+  const dur = Math.max(...events.map(e => e.up)) - t0;
+  if(dur < 2000 || dur > 60000) return fail("Timing looks abnormal (too quick or too slow); trial rejected. Try again.");
+  const perChar = dur / POOL[sid].length;
+
+  if(!isWarm && cfg.role === "member"){
+    const per = {};
+    rows.forEach(r => { if(same(r,cfg) && r.mode === "normal") per[r.trial] = r.total_ms / POOL[r.sentence_id].length; });
+    const nm = median(Object.values(per));
+    if(Object.keys(per).length >= 8 && nm){
+      const fastLim = Math.round(nm * 0.85), slowLim = Math.round(nm * 1.4);
+      if(mode === "fast" && perChar > fastLim) return fail("That was not fast enough (" + Math.round(perChar) + " ms/char, need under " + fastLim + "). Faster!");
+      if(mode === "slow" && perChar < slowLim) return fail("That was not slow enough (" + Math.round(perChar) + " ms/char, need over " + slowLim + "). Slower!");
+      if(mode === "normal" && (perChar > nm * 1.8 || perChar < nm * 0.55)) return fail("That differed too much from your normal speed (" + Math.round(perChar) + " vs usual " + Math.round(nm) + "). Retype at your usual speed.");
+    } else if(mode === "fast" && perChar > 330) return fail("That was not fast enough. Faster!");
+    else if(mode === "slow" && perChar < 450) return fail("That was not slow enough. Slower!");
+  }
+
+  if(isWarm){
+    warm[ctxKey(cfg)] = (warm[ctxKey(cfg)] || 0) + 1; save(); reset(); refresh();
+    $("msg").className = "msg ok"; $("msg").textContent = "Warm-up OK (not saved)."; return;
+  }
+  const trial = n + 1, total = dur, pno = personNo(cfg);
+  const holdout = (cfg.role === "other" && pno % 4 === 0) ? 1 : 0;
+  events.forEach((ev,i) => {
+    rows.push({
+      device_id: DEVICE_ID, name: cfg.name, role: cfg.role, sitting: cfg.sitting, trial, mode, sentence_id: sid, ts: new Date().toISOString(),
+      target_member: cfg.target, keyboard: cfg.kb, device: cfg.dev,
+      seq: i, code: ev.code, down_ms: +(ev.down - t0).toFixed(3), up_ms: +(ev.up - t0).toFixed(3),
+      total_ms: +total.toFixed(1), backspace_in_trial: bs, person_no: pno, holdout, version: "v4"
+    });
+  });
+  save(); reset(); refresh();
+  if(countTrials(cfg) < plan.length){ $("msg").className="msg ok"; $("msg").textContent = "Trial " + trial + " save."; }
+}
+
+function exportCSV(){
+  if(!rows.length){ alert("No data yet."); return; }
+  const cols = ["device_id","name","role","sitting","trial","mode","sentence_id","target_member","keyboard","device","seq","code","down_ms","up_ms","total_ms","backspace_in_trial","person_no","holdout","version","ts"];
+  const csv = [cols.join(",")].concat(rows.map(r => cols.map(c => r[c]).join(","))).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"}));
+  a.download = "typelock_v4_" + DEVICE_ID + "_" + (cfg ? cfg.dev || "device" : "device") + "_" + new Date().toISOString().slice(0,16).replace(/[:T]/g,"-") + ".csv";
+  a.click();
+}
+$("exportBtn").onclick = exportCSV; $("exportTop").onclick = exportCSV;
+$("clearBtn").onclick = () => {
+  if(!rows.length){ alert("No data on this device."); return; }
+  if(!confirm("All data on this device will be deleted. Did you export the CSV first? Delete?")) return;
+  rows = []; warm = {}; try{ localStorage.removeItem(KEY); localStorage.removeItem(WKEY); }catch(e){}
+  updateStats();
+};
+updateStats();
+</script>
+</body>
+</html>
