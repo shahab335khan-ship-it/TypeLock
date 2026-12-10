@@ -1,0 +1,16 @@
+# Private dataset (69 participants: names + keystroke timing) - NOT published
+data/*.csv
+*.csv
+data/*.zip
+# Trained model (the replay bank contains raw member timing); rebuilt from data
+*.pkl
+typelock_log.txt
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+*.log
+Thumbs.db
+.DS_Store
