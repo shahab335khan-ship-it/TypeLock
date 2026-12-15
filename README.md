@@ -109,7 +109,7 @@ The dataset and trained model are intentionally not in this repository (`.gitign
 |---|---|
 | SHAHAB AHMED KHAN | 24F-AI-139 |
 | SHAHZAIAB SHAH | 24F-AI-107 |
-| Nooruddin | 24F-AI-149 |
+| NOORUDDIN| 24F-AI-149 |
 
 Maintained by **Shahab Ahmed Khan** (24F-AI-139) · [GitHub](https://github.com/<your-username>) · [LinkedIn](https://www.linkedin.com/in/<your-profile>)
 
