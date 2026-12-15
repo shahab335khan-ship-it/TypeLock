@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![scikit-learn](https://img.shields.io/badge/scikit--learn-ensemble-orange) ![License](https://img.shields.io/badge/license-MIT-green)
 
 A screen lock that opens with **how you type**, not what you type. It admits three enrolled users, greets each
-by name (`Welcome, <name>`), and denies everyone else, including people who watched the sentence being typed.
+by name (`Welcome), and denies everyone else, including people who watched the sentence being typed.
 
 Built for the Machine Learning Practical (AI-3202) course at Dawood University of Engineering and Technology, Karachi.
 
