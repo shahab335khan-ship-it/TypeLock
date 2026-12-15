@@ -42,7 +42,6 @@ key down/up timestamps -> replay guard (reject identical timing)
 Single-trial model comparison (member acceptance at 3% outsider FAR):
 
 | Model | Member acceptance |
-|---|---|
 | Speed-only baseline | 1.3% |
 | Random Forest | 24.8% |
 | MLP | 39.8% |
