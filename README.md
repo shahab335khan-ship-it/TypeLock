@@ -9,8 +9,6 @@ by name (`Welcome) and denies everyone else, including people who watched the se
 
 Built for the Machine Learning Practical (AI-3202) course at Dawood University of Engineering and Technology, Karachi.
 
-![Lock screen](docs/lock_screen.png)
-
 ## How it works
 
 ```
@@ -109,7 +107,7 @@ The dataset and trained model are intentionally not in this repository (`.gitign
 
 | Name | Roll number |
 |---|---|
-| Shahab Ahmed Khan (repository owner) | 24F-AI-139 |
+| SHAHAB AHMED KHAN | 24F-AI-139 |
 | Shahzaib | 24F-AI-107 |
 | Nooruddin | 24F-AI-149 |
 
