@@ -1,4 +1,3 @@
-
 # TypeLock: Keystroke-Dynamics Lock
 
 [![CI](https://github.com/<your-username>/TypeLock/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-username>/TypeLock/actions)
